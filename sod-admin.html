@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOD Admin — Menu Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .file-icon { width: 34px; height: 34px; border-radius: 8px; background: var(--gold-dim); color: var(--gold);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; font-weight: 700; }
+  .file-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .pill-active { background: var(--ok-bg); color: var(--ok); }
+  .pill-inactive { background: var(--info-bg); color: var(--muted); }
+  .dropzone {
+    border: 1.5px dashed var(--line-2); border-radius: 10px; padding: 22px 16px; text-align: center;
+    cursor: pointer; transition: .15s ease; background: var(--bg); margin-bottom: 14px;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--gold); background: var(--gold-dim); }
+  .dropzone-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .dropzone-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .dropzone-file { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--gold); margin-top: 8px; word-break: break-all; }
+</style>
+</head>
+<body>
+
+<!-- ─── LOGIN ─── -->
+<div class="login-body" id="loginScreen">
+  <div class="login-card">
+    <div class="login-title">SOD Admin</div>
+    <div class="login-sub">Masuk untuk mengelola menu PDF</div>
+    <div class="login-error" id="loginError">Username atau password salah.</div>
+    <form id="loginForm">
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="loginUser" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="password-wrapper">
+          <input type="password" id="loginPass" autocomplete="current-password" required>
+          <button type="button" class="toggle-password" id="togglePass">👁</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary" id="loginBtn">Masuk</button>
+    </form>
+  </div>
+</div>
+
+<!-- ─── DASHBOARD ─── -->
+<div id="dashboard" class="hidden">
+  <div class="topbar">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 2 7l10 5 10-5-10-5Zm0 7L2 14l10 5 10-5-10-5Z"/></svg>
+    </div>
+    <div class="topbar-title">SOD Admin — Menu Manager</div>
+    <div class="topbar-clock" style="margin-left:auto; display:flex; align-items:center; gap:14px;">
+      <button class="btn-sm" id="logoutBtn">Logout</button>
+    </div>
+  </div>
+
+  <div class="body-wrap" style="margin-left:0;">
+    <div class="left-panel">
+      <div class="left-inner">
+        <div class="panel-eyebrow">Upload</div>
+        <div class="panel-heading">Menu PDF Baru</div>
+        <div class="panel-sub">File yang di-upload akan muncul di daftar. Klik "Set Active" untuk menampilkannya di halaman menu.</div>
+
+        <form id="uploadForm">
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept="application/pdf" class="hidden">
+            <div class="dropzone-label">Klik atau seret file PDF ke sini</div>
+            <div class="dropzone-sub">Maksimal ± 25MB</div>
+            <div class="dropzone-file" id="dropzoneFile"></div>
+          </div>
+
+          <div class="field">
+            <label>Catatan <span class="opt-tag">opsional</span></label>
+            <textarea id="fileNotes" placeholder="Contoh: menu musim panas 2026"></textarea>
+          </div>
+
+          <button type="submit" class="btn-primary" id="uploadBtn">
+            Upload PDF
+          </button>
+        </form>
+
+        <div class="footer-note">Seminyak Beach Resort & Spa</div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div class="board-header">
+        <div class="board-title-wrap">
+          <h2>File Menu</h2>
+          <div class="board-sub">Semua PDF yang pernah di-upload</div>
+        </div>
+        <div class="count-badge" id="countBadge">0</div>
+      </div>
+
+      <div class="board" id="board">
+        <div class="state-box">
+          <div class="state-spinner"></div>
+          <div class="state-label">Memuat daftar file…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── DELETE CONFIRM MODAL ─── -->
+<div class="overlay" id="deleteOverlay">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Hapus file ini?</h3>
+      <button class="close-btn" id="closeDeleteModal">✕</button>
+    </div>
+    <p style="font-size:13px; color:var(--ink-2); line-height:1.6;">
+      File akan dipindahkan ke trash Google Drive dan dihapus dari daftar. Tindakan ini tidak bisa dibatalkan lewat halaman ini.
+    </p>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancelDelete">Batal</button>
+      <button class="btn-primary" id="confirmDelete" style="background:var(--urgent);">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toastIcon">✓</span>
+  <span id="toastMsg"></span>
+</div>
+
+<script src="config.js"></script>
+<script>
+  let pendingDeleteId = null;
+  let selectedFile = null;
+
+  // ─── SESSION ───
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(CONFIG.SESSION_KEY);
+      if (!raw) return null;
+      const session = JSON.parse(raw);
+      if (Date.now() > session.expiresAt) {
+        localStorage.removeItem(CONFIG.SESSION_KEY);
+        return null;
+      }
+      return session;
+    } catch (e) { return null; }
+  }
+
+  function setSession(token) {
+    localStorage.setItem(CONFIG.SESSION_KEY, JSON.stringify({
+      token, expiresAt: Date.now() + CONFIG.SESSION_TTL_MS
+    }));
+  }
+
+  function clearSession() { localStorage.removeItem(CONFIG.SESSION_KEY); }
+
+  function showDashboard() {
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+    loadFiles();
+  }
+
+  function showLogin() {
+    document.getElementById('dashboard').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+  }
+
+  // ─── TOAST ───
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toastIcon').textContent = isError ? '✕' : '✓';
+    document.getElementById('toastMsg').textContent = msg;
+    toast.className = 'toast show ' + (isError ? 'toast-err' : 'toast-ok');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  // ─── LOGIN ───
+  document.getElementById('togglePass').addEventListener('click', () => {
+    const input = document.getElementById('loginPass');
+    input.type = input.type === 'password' ? 'text' : 'password';
+  });
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const user = document.getElementById('loginUser').value.trim();
+    const pass = document.getElementById('loginPass').value;
+    const btn = document.getElementById('loginBtn');
+    const errBox = document.getElementById('loginError');
+    errBox.classList.remove('show');
+    btn.disabled = true;
+    btn.textContent = 'Memeriksa…';
+
+    try {
+      const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'login', user, pass })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        errBox.textContent = data.error || 'Username atau password salah.';
+        errBox.classList.add('show');
+        return;
+      }
+      setSession(data.token);
+      showDashboard();
+    } catch (err) {
+      errBox.textContent = 'Gagal terhubung ke server. Coba lagi.';
+      errBox.classList.add('show');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Masuk';
+    }
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    clearSession();
+    showLogin();
+  });
+
+  // ─── DROPZONE / FILE SELECT ───
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setSelectedFile(fileInput.files[0]);
+  });
+  ['dragover', 'dragleave', 'drop'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropzone.classList.toggle('drag', evt === 'dragover');
+      if (evt === 'drop' && e.dataTransfer.files[0]) {
+        setSelectedFile(e.dataTransfer.files[0]);
+      }
+    });
+  });
+
+  function setSelectedFile(file) {
+    if (file.type !== 'application/pdf') {
+      showToast('Hanya file PDF yang diperbolehkan', true);
+      return;
+    }
+    selectedFile = file;
+    document.getElementById('dropzoneFile').textContent = file.name;
+  }
+
+  // ─── UPLOAD ───
+  document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!selectedFile) { showToast('Pilih file PDF dulu', true); return; }
+
+    const session = getSession();
+    if (!session) { showLogin(); return; }
+
+    const btn = document.getElementById('uploadBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-sm"></span> Uploading…';
+
+    try {
+      const base64 = await fileToBase64(selectedFile);
+      const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload',
+          token: session.token,
+          filename: selectedFile.name,
+          mimeType: selectedFile.type,
+          dataBase64: base64,
+          notes: document.getElementById('fileNotes').value.trim()
+        })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Upload gagal');
+
+      showToast('PDF berhasil di-upload');
+      selectedFile = null;
+      document.getElementById('dropzoneFile').textContent = '';
+      document.getElementById('fileNotes').value = '';
+      fileInput.value = '';
+      loadFiles();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Upload PDF';
+    }
+  });
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ─── LOAD / RENDER FILE LIST ───
+  async function loadFiles() {
+    const session = getSession();
+    if (!session) { showLogin(); return; }
+
+    const board = document.getElementById('board');
+    try {
+      const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=list&token=${session.token}`);
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Gagal memuat data');
+
+      document.getElementById('countBadge').textContent = data.files.length;
+
+      if (data.files.length === 0) {
+        board.innerHTML = `<div class="state-box"><div class="state-icon">📄</div><div class="state-label">Belum ada file</div></div>`;
+        return;
+      }
+
+      board.innerHTML = data.files.map(f => `
+        <div class="task-row" data-id="${f.id}">
+          <div class="row-accent"></div>
+          <div class="row-inner" style="display:flex; align-items:center; gap:14px;">
+            <div class="file-icon">PDF</div>
+            <div style="flex:1; min-width:0;">
+              <div class="row-title">${escapeHtml(f.name)}</div>
+              <div class="file-meta">${formatDate(f.uploadedAt)}${f.notes ? ' · ' + escapeHtml(f.notes) : ''}</div>
+            </div>
+            <span class="pill ${f.active ? 'pill-active' : 'pill-inactive'}">${f.active ? 'Active' : 'Inactive'}</span>
+            <div class="row-actions">
+              ${f.active ? '' : `<button class="btn-sm edit" data-action="activate" data-id="${f.id}">Set Active</button>`}
+              <a class="btn-sm" href="${f.viewUrl}" target="_blank" rel="noopener">View</a>
+              <button class="btn-sm" data-action="delete" data-id="${f.id}" style="color:var(--urgent);">Delete</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } catch (err) {
+      board.innerHTML = `<div class="state-box state-error"><div class="state-icon">⚠️</div><div class="state-label">${escapeHtml(err.message)}</div></div>`;
+    }
+  }
+
+  document.getElementById('board').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const action = btn.dataset.action;
+
+    if (action === 'activate') {
+      const session = getSession();
+      btn.disabled = true;
+      try {
+        const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'setActive', token: session.token, id })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        showToast('File aktif diperbarui');
+        loadFiles();
+      } catch (err) {
+        showToast(err.message, true);
+        btn.disabled = false;
+      }
+    }
+
+    if (action === 'delete') {
+      pendingDeleteId = id;
+      document.getElementById('deleteOverlay').classList.add('show');
+    }
+  });
+
+  // ─── DELETE MODAL ───
+  function closeDeleteModal() {
+    document.getElementById('deleteOverlay').classList.remove('show');
+    pendingDeleteId = null;
+  }
+  document.getElementById('closeDeleteModal').addEventListener('click', closeDeleteModal);
+  document.getElementById('cancelDelete').addEventListener('click', closeDeleteModal);
+  document.getElementById('confirmDelete').addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    const session = getSession();
+    try {
+      const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'delete', token: session.token, id: pendingDeleteId })
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      showToast('File dihapus');
+      closeDeleteModal();
+      loadFiles();
+    } catch (err) {
+      showToast(err.message, true);
+      closeDeleteModal();
+    }
+  });
+
+  // ─── UTIL ───
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+  function formatDate(d) {
+    if (!d) return '';
+    const date = new Date(d);
+    return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) +
+      ' · ' + date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ─── INIT ───
+  (function init() {
+    const session = getSession();
+    if (session) showDashboard();
+  })();
+</script>
+</body>
+</html>
