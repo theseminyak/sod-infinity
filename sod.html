@@ -15,16 +15,6 @@
   .sod-state { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); }
   .sod-state .state-spinner { margin: 0; }
   .sod-state .state-icon { font-size: 28px; opacity: .35; }
-
-  /* Tombol download: ikon saja, tanpa teks */
-  .sod-download {
-    position: fixed; right: 16px; bottom: 16px; z-index: 10;
-    width: 42px; height: 42px; border-radius: 50%;
-    background: var(--gold); color: #fff; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 6px 20px rgba(0,0,0,.25); text-decoration: none; transition: .15s ease;
-  }
-  .sod-download:hover { background: var(--gold-hover); transform: translateY(-2px); }
-  .sod-download svg { width: 18px; height: 18px; }
 </style>
 </head>
 <body>
@@ -35,18 +25,11 @@
     </div>
   </div>
 
-  <a id="downloadLink" class="sod-download hidden" href="#" target="_blank" rel="noopener" aria-label="Download PDF">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
-    </svg>
-  </a>
-
   <script src="config.js"></script>
   <script>
     async function loadActiveMenu() {
       const mainArea = document.getElementById('mainArea');
       const stateBox = document.getElementById('stateBox');
-      const downloadLink = document.getElementById('downloadLink');
 
       try {
         const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=getActive`);
@@ -66,9 +49,6 @@
 
         stateBox.remove();
         mainArea.appendChild(iframe);
-
-        downloadLink.href = `https://drive.google.com/uc?export=download&id=${data.file.driveFileId}`;
-        downloadLink.classList.remove('hidden');
       } catch (err) {
         stateBox.innerHTML = `<div class="state-icon">⚠️</div>`;
         console.error(err);
