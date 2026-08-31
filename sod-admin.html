@@ -21,6 +21,49 @@
   .dropzone-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
   .dropzone-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
   .dropzone-file { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--gold); margin-top: 8px; word-break: break-all; }
+
+  /* ─── Mobile fix ───
+     The filename column had no explicit width/basis, so on narrow
+     viewports the flex row squeezed it down to near-zero width and
+     the browser wrapped the text one character per line. This gives
+     it a real basis, lets it wrap as whole words, and stacks the
+     row into a cleaner block layout on small screens. */
+  .task-row .row-inner {
+    flex-wrap: wrap;
+  }
+  .task-row .row-inner > div[style*="flex:1"] {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .row-title {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  @media (max-width: 480px) {
+    .task-row .row-inner {
+      align-items: flex-start !important;
+    }
+    .task-row .row-inner > div[style*="flex:1"] {
+      flex-basis: 100%;
+      order: 2;
+    }
+    .file-icon { order: 1; }
+    .pill { order: 3; margin-top: 2px; }
+    .row-actions {
+      order: 4;
+      flex-basis: 100%;
+      margin-top: 8px;
+    }
+  }
 </style>
 </head>
 <body>
